@@ -104,7 +104,7 @@ def main() -> None:
 
     # For each function in plots, create a figure, and plot the function of n on it
     for p in plots:
-        p.plot(plt)
+        p.plot()
 
     print(
         f"Average power of xp3a: {avg_pow_periodic(xp3a, np.arange(0, XP3A_PERIOD + 1))} square peanut butter and jelly sandwiches"

@@ -10,3 +10,9 @@ wheels/
 .venv
 
 uv.lock
+
+# images
+*.png
+
+# images folders
+*/**/plots

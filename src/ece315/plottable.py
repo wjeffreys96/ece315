@@ -3,6 +3,15 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
+from matplotlib import pyplot as plt
+
+from ece315 import paths
+
+plt.style.use("seaborn-v0_8-muted")
+
+img_title_trans_table = str.maketrans(
+    "", "", "${\\} "
+)  # table of chars to remove for image title
 
 
 # Dataclass to hold information about a function and its plot attributes
@@ -11,117 +20,131 @@ class Plottable:
     fn: Callable
     title: str
     kind: Literal["ct", "dt", "ctx", "dtx"] = "dt"
-    xlim: tuple[float, float] = (-10, 10)
-    ylim: tuple[float, float] = (-10, 10)
+    xlim: tuple[float, float] | None = None
+    xlab: str = ""
+    ylim: tuple[float, float] | None = None
+    ylab: str = ""
     xstep: int | None = None
     ystep: int | None = None
     domain: np.ndarray | None = None
+    unit: str = ""
+    unit_imag: str = ""
 
-    def plot(self, plt) -> None:
+    def plot(self) -> None:
         match self.kind:
             case "ct":
-                self.plot_ct(plt)
+                self.plot_ct()
             case "dt":
-                self.plot_dt(plt)
+                self.plot_dt()
             case "ctx":
-                self.implot_ct(plt)
+                self.implot_ct()
             case "dtx":
-                self.implot_dt(plt)
+                self.implot_dt()
 
-    def plot_ct(self, plt) -> None:
+    def plot_ct(self) -> None:
         t = (
             self.domain
             if self.domain is not None
             else np.linspace(-10, 10, endpoint=True)
         )
         plt.figure()
-        self._set_styles(plt)
+        self._set_styles()
         plt.plot(t, self.fn(t))
+        self._savefig()
 
-    def implot_ct(self, plt) -> None:
+    def implot_ct(self) -> None:
         t = (
             self.domain
             if self.domain is not None
-            else np.linspace(-10, 10, endpoint=True)
+            else np.linspace(-10, 10, num=1000, endpoint=True)
         )
         xt = self.fn(t)
-        self._2func_plot(
-            plt,
+        self._two_panel(
+            t,
+            np.abs(xt),
+            np.angle(xt),
+            f"Magnitude ({self.unit})" if self.unit else "Magnitude (unitless)",
+            "Phase (rad)",
+            "-magnitude-phase",
+            stem=False,
+        )
+        self._two_panel(
+            t,
             np.real(xt),
             np.imag(xt),
-            t,
-            f1_label="Real Part",
-            f2_label="Imaginary Part",
-        )
-        self._2func_plot(
-            plt, np.abs(xt), np.angle(xt), t, f1_label="Magnitude", f2_label="Phase"
+            f"Real Part ({self.unit})" if self.unit else "Real Part",
+            f"Imaginary Part ({self.unit_imag})"
+            if self.unit_imag
+            else "Imaginary Part",
+            "-real-imag",
+            stem=False,
         )
 
-    def _2func_plot(
-        self,
-        plt,
-        f1: np.ndarray,
-        f2: np.ndarray,
-        t: np.ndarray,
-        f1_label: str,
-        f2_label: str,
-    ) -> None:
-        plt.figure()
-        lo = min(np.min(f1), np.min(f2))
-        hi = max(np.max(f1), np.max(f2))
-        plt.title(f"{f1_label} and {f2_label} of {self.title}")
-        plt.plot(t, f1, label=f1_label)
-        plt.plot(t, f2, label=f2_label)
-        self._set_imstyles(plt, lo, hi)
+    def _two_panel(self, x, f1, f2, y1: str, y2: str, suffix: str, stem: bool) -> None:
+        fig, (a1, a2) = plt.subplots(2, 1, sharex=True, figsize=(7, 6))
+        draw = (lambda ax, y: ax.stem(x, y)) if stem else (lambda ax, y: ax.plot(x, y))
+        draw(a1, f1)
+        draw(a2, f2)
+        for ax in (a1, a2):
+            ax.grid()
+        a1.set_ylabel(y1)
+        a2.set_ylabel(y2)
+        a2.set_xlabel(self.xlab)
+        if self.xlim is not None:
+            a2.set_xlim(self.xlim)
+        if self.ylim is not None:
+            a1.set_ylim(self.ylim)
+        fig.suptitle(self.title)
+        self._savefig(suffix)
 
-    def plot_dt(self, plt) -> None:
+    def plot_dt(self) -> None:
         n = self.domain if self.domain is not None else np.arange(-10, 11)
         plt.figure()
-        self._set_styles(plt)
+        self._set_styles()
         plt.stem(n, self.fn(n))
+        self._savefig()
 
-    def implot_dt(self, plt) -> None:
+    def implot_dt(self) -> None:
         n = self.domain if self.domain is not None else np.arange(-10, 11)
         xn = self.fn(n)
-        self._2func_stem(plt, np.abs(xn), np.angle(xn), n, "Magnitude", "Phase")
-        self._2func_stem(
-            plt, np.real(xn), np.imag(xn), n, "Real Part", "Imaginary Part"
+        self._two_panel(
+            n,
+            np.abs(xn),
+            np.angle(xn),
+            f"Magnitude ({self.unit})" if self.unit else "Magnitude (unitless)",
+            "Phase (rad)",
+            "-magnitude-phase",
+            stem=True,
+        )
+        self._two_panel(
+            n,
+            np.real(xn),
+            np.imag(xn),
+            f"Real Part ({self.unit})" if self.unit else "Real Part",
+            f"Imaginary Part ({self.unit_imag})"
+            if self.unit_imag
+            else "Imaginary Part",
+            "-real-imag",
+            stem=True,
         )
 
-    def _2func_stem(
-        self,
-        plt,
-        f1: np.ndarray,
-        f2: np.ndarray,
-        n: np.ndarray,
-        f1_label: str,
-        f2_label: str,
-    ) -> None:
-        plt.figure()
-        lo = min(np.min(f1), np.min(f2))
-        hi = max(np.max(f1), np.max(f2))
-        plt.title(f"{f1_label} and {f2_label} of {self.title}")
-        plt.stem(n, f1, linefmt=":", markerfmt="o", label=f1_label)
-        plt.stem(n, f2, linefmt="--", markerfmt="s", label=f2_label)
-        self._set_imstyles(plt, lo, hi)
-
-    def _set_styles(self, plt) -> None:
-        plt.xlim(self.xlim)
-        plt.ylim(self.ylim)
-        plt.xticks(np.arange(self.xlim[0], self.xlim[1] + 1, step=self.xstep))
-        plt.yticks(np.arange(self.ylim[0], self.ylim[1] + 1, step=self.ystep))
+    def _set_styles(self) -> None:
         plt.title(self.title)
+        plt.xlabel(self.xlab)
+        plt.ylabel(self.unit if self.ylab == "" else self.ylab)
+        if self.xlim is not None:
+            plt.xlim(self.xlim)
+        if self.ylim is not None:
+            plt.ylim(self.ylim)
         plt.grid()
 
-    def _set_imstyles(self, plt, lo: float, hi: float) -> None:
-        # plt.xlim(self._pad(*self.xlim))
-        # plt.ylim(self._pad(lo, hi))
-        # plt.xticks(np.arange(self.xlim[0], self.xlim[1] + 1, step=self.xstep))
-        plt.grid()
+    def _set_imstyles(self) -> None:
+        self._set_styles()
         plt.legend()
 
-    @staticmethod
-    def _pad(lo: float, hi: float, margin: float = 0.05) -> tuple[float, float]:
-        span = hi - lo
-        pad = margin * span if span > 0 else 1.0
-        return lo - pad, hi + pad
+    def _savefig(self, fname_append: str = "") -> None:
+        cleaned_img_title = (
+            self.title.translate(img_title_trans_table).lower()
+            + fname_append.translate(img_title_trans_table).lower()
+        )
+        plt.savefig(paths.plots_dir / cleaned_img_title, dpi=200, bbox_inches="tight")
