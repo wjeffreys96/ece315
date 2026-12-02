@@ -19,15 +19,7 @@ NUM_SAMPLES = 1000
 def main() -> None:
     plots = [
         Plottable(
-            title="$xp1(t)$",
-            fn=xp1,
-            domain=np.linspace(-9, 9, NUM_SAMPLES, endpoint=True),
-            kind="ct",
-            xlab="Time (t)",
-            ylab="x(t)",
-        ),
-        Plottable(
-            title="$Xp1b(k)$",
+            title="CTFS Coefficents of $x(t)$ - Problem 1",
             fn=xp1b,
             domain=np.arange(-20, 21),
             kind="dtx",
@@ -87,15 +79,17 @@ def xp1c() -> None:
         k_pivot = k[:, np.newaxis]
         X_k = xp1b(k)[:, np.newaxis]  # one axis for each coeff
         e_jkwt = exp(1j * k_pivot * w0 * t)
-        print(e_jkwt.shape, X_k.shape, k.shape, k_pivot.shape)
         x_N = np.sum(X_k * e_jkwt, axis=0)
         plt.plot(t, x_N.real, label=f"$N={N}$")
 
+    title = "Synthesis of $x(t)$ from CTFS Partial Sums"
+    fname = title.replace(" ", "-").replace("$", "").lower()
+    plt.title(title)
     plt.xlabel("Time (t)")
     plt.ylabel("amplitude")
     plt.grid()
     plt.legend()
-    plt.savefig(paths.plots_dir / "xp1c", dpi=200, bbox_inches="tight")
+    plt.savefig(paths.plots_dir / fname, dpi=200, bbox_inches="tight")
 
 
 if __name__ == "__main__":
