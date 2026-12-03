@@ -62,6 +62,22 @@ def main() -> None:
             xlab="n",
             ylab="amplitude",
         ),
+        Plottable(
+            title="$X[e^{j\\omega}]$ - DTFT of $x[n]$ - Problem 4b-i",
+            fn=xp4b1,
+            domain=np.linspace(-1 * np.pi, np.pi, endpoint=True),
+            kind="ctx",
+            xlab="$\\omega$",
+            ylab="amplitude",
+        ),
+        Plottable(
+            title="$X[e^{j\\omega}]$ - DFT of $x[n]$ - Problem 4b-ii",
+            fn=xp4b1,
+            domain=np.linspace(-1 * np.pi, np.pi, endpoint=True),
+            kind="dtx",
+            xlab="$\\omega$",
+            ylab="amplitude",
+        ),
     ]
 
     xp1c()
@@ -165,6 +181,20 @@ def xp3b() -> np.ndarray:
     sum = np.sum(X_k * e_jkWn, axis=0).real
     print("Fourier series matches x[n]:", np.allclose(sum, [-1, 3, -2, 1]))
     return sum
+
+
+def xp4b1(w: np.ndarray) -> np.ndarray:
+    return -2 * exp(1j * w) + 1 + 3 * exp(-1j * w) - exp(-2j * w)
+
+
+def xp4b2(w: np.ndarray) -> np.ndarray:
+    vec = np.zeros((2048,))
+    vec[0] = -2
+    vec[1] = 1
+    vec[2] = 3
+    vec[3] = -1
+
+    return fft(vec)
 
 
 if __name__ == "__main__":
