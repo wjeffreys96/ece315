@@ -3,6 +3,10 @@ from collections.abc import Callable
 import numpy as np
 
 
+def u(t: np.ndarray) -> np.ndarray:
+    return np.heaviside(t, 0.5)
+
+
 def get_even_part(x: Callable, t: np.ndarray) -> np.ndarray:
     """
     Return the even part of a given signal
