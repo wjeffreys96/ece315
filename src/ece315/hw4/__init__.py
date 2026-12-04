@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -10,16 +11,68 @@ from ece315.paths import ece315_dir, set_plots_dir
 from ece315.plottable import Plottable
 from ece315.utils import u
 
+# Set up path to save plots to
 hw_dir = Path(ece315_dir / "hw4")
 plots_dir = Path(hw_dir / "plots")
-
 set_plots_dir(plots_dir)
 
-NUM_SAMPLES = 1000
+
+@dataclass()
+class LinearChirp:
+    amplitude: float
+    initial_time: float
+    final_time: float
+    initial_freq: float
+    final_freq: float
+    initial_phase: float
+
+    @property
+    def freq_roc(self) -> float:
+        df = self.final_freq - self.initial_freq
+        dt = self.final_time - self.initial_time
+        return df / dt
+
+    def phase_from_time(self, t: np.ndarray) -> np.ndarray:
+        return (
+            0.5 * self.freq_roc * (t - self.initial_time) ** 2
+            + self.initial_freq * (t - self.initial_time)
+            + self.initial_phase
+        )
+
+    def get_values_at(self, t: np.ndarray) -> np.ndarray:
+        phase = self.phase_from_time(t)
+        return self.amplitude * np.sin(2 * pi * phase)
 
 
 def main() -> None:
     Wp2c, Xp2c = xp2c()
+
+    chirp = LinearChirp(
+        amplitude=4,
+        initial_time=0,
+        final_time=2,
+        initial_freq=4,
+        final_freq=16,
+        initial_phase=0,
+    )
+
+    # Problem 5
+    chirp_x2 = LinearChirp(
+        amplitude=4,
+        initial_time=0,
+        final_time=2,
+        initial_freq=400,
+        final_freq=2400,
+        initial_phase=0,
+    )
+    fs_x2 = 8192
+    n_x2 = int((chirp_x2.final_time - chirp_x2.initial_time) * fs_x2)
+    x2_dft = fft(chirp_x2.get_values_at(np.arange(n_x2) / fs_x2))
+    f_dft = fftshift(fftfreq(n_x2, d=1 / fs_x2))
+    x2_ctft = fftshift(x2_dft) / fs_x2
+    band = (f_dft >= -fs_x2 / 4) & (f_dft <= fs_x2 / 4)
+    H = h5j(f_dft)
+    Y = x2_ctft * H
 
     plots = [
         Plottable(
@@ -33,7 +86,7 @@ def main() -> None:
         Plottable(
             title="$X(j\\omega)$ - CTFT of $x(t)$ - Problem 2b",
             fn=xp2b,
-            domain=np.linspace(-8, 8, NUM_SAMPLES, True),
+            domain=np.linspace(-8, 8, 1000, True),
             kind="ctx",
             xlab="$\\omega$",
             ylab="$X(j\\omega)$",
@@ -63,19 +116,59 @@ def main() -> None:
             ylab="amplitude",
         ),
         Plottable(
-            title="$X[e^{j\\omega}]$ - DTFT of $x[n]$ - Problem 4b-i",
+            title="$X[e^{j\\Omega}]$ - DTFT of $x[n]$ - Problem 4b-i",
             fn=xp4b1,
-            domain=np.linspace(-1 * np.pi, np.pi, endpoint=True),
+            domain=np.linspace(-1 * np.pi, np.pi, num=2048, endpoint=False),
             kind="ctx",
-            xlab="$\\omega$",
+            xlab="$\\Omega$",
             ylab="amplitude",
         ),
         Plottable(
-            title="$X[e^{j\\omega}]$ - DFT of $x[n]$ - Problem 4b-ii",
-            fn=xp4b1,
-            domain=np.linspace(-1 * np.pi, np.pi, endpoint=True),
-            kind="dtx",
-            xlab="$\\omega$",
+            title="$X[e^{j\\Omega}]$ - DFT of $x[n]$ - Problem 4b-ii",
+            fn=xp4b2,
+            domain=np.linspace(-1 * np.pi, np.pi, num=2048, endpoint=False),
+            kind="ctx",
+            xlab="$\\Omega$",
+            ylab="amplitude",
+        ),
+        Plottable(
+            title="Linear Chirp $A = 4$, $t_0 = 0$s, $t_1 = 2$s, $f_0 = 4$Hz, $f_1 = 16$Hz, $\\phi_0 = 0$ rads",
+            fn=lambda t: chirp.get_values_at(t),
+            domain=np.linspace(chirp.initial_time, chirp.final_time, num=1024),
+            kind="ct",
+            xlab="t (seconds)",
+            ylab="amplitude",
+        ),
+        Plottable(
+            title="Approximate Magnitude of $X_s(e^{j\\Omega})$ - Problem 5e",
+            fn=lambda _t: abs(x2_dft),
+            domain=2 * pi * np.arange(n_x2) / n_x2,
+            kind="ct",
+            xlab="$\\Omega$",
+            ylab="amplitude",
+        ),
+        Plottable(
+            title="Magnitude of $X_{\\delta}(f)$ - Problem 5g",
+            fn=lambda _f: np.tile(np.abs(fftshift(x2_dft)), 3),
+            domain=np.linspace(-3 * fs_x2 / 2, 3 * fs_x2 / 2, 3 * n_x2, endpoint=False),
+            kind="ct",
+            xlab="$f$ (Hz)",
+            ylab="amplitude",
+        ),
+        Plottable(
+            title="Magnitude of $X_{2}(f)$ - Problem 5h",
+            fn=lambda _f: np.abs(x2_ctft[band]),
+            domain=f_dft[band],
+            kind="ct",
+            xlab="$f$ (Hz)",
+            ylab="amplitude",
+        ),
+        Plottable(
+            title="Approximation $Y_2(f)$ - Problem 5j",
+            fn=lambda _f: Y[band],
+            domain=f_dft[band],
+            kind="ctx",
+            xlab="$f$ (Hz)",
             ylab="amplitude",
         ),
     ]
@@ -121,7 +214,7 @@ def xp1b(k: np.ndarray) -> np.ndarray:
 
 def xp1c() -> None:
     w0 = pi / 3
-    t = np.linspace(-3, 3, NUM_SAMPLES, True)
+    t = np.linspace(-3, 3, 1000, True)
 
     plt.figure()
     plt.plot(t, xp1(t), "k--", label="$x(t)$")
@@ -194,7 +287,12 @@ def xp4b2(w: np.ndarray) -> np.ndarray:
     vec[2] = 3
     vec[3] = -1
 
-    return fft(vec)
+    dft = fft(vec)
+    return fftshift(dft)
+
+
+def h5j(f: np.ndarray) -> np.ndarray:
+    return (1j * pi * f - 0.5) / (-2 * pi**2 * f**2 + 2j * pi * f + 1)
 
 
 if __name__ == "__main__":
